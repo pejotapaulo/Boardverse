@@ -1,0 +1,178 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>BoardVerse 3D — Protótipo</title>
+<style>
+:root{--ink:#203047;--cream:#fff8e8;--mint:#b9f1d2;--gold:#ffd36a;--panel:rgba(255,250,235,.94)}
+*{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;font-family:Inter,system-ui,Segoe UI,sans-serif;background:#8ed9d2;color:var(--ink)}
+#game{position:fixed;inset:0}canvas{display:block;width:100%;height:100%}
+.hud{position:fixed;z-index:3;pointer-events:none}.panel{background:var(--panel);border:2px solid rgba(255,255,255,.85);border-radius:18px;box-shadow:0 8px 24px #23455a30;backdrop-filter:blur(8px)}
+.top{top:14px;left:14px;right:14px;display:flex;justify-content:space-between;align-items:flex-start;gap:10px}
+.brand{padding:10px 15px;font-weight:1000;letter-spacing:.4px;font-size:18px}.brand span{color:#159b75}
+.status{padding:10px 14px;font-weight:800;font-size:13px;text-align:right}
+.left{left:14px;top:86px;width:190px;padding:12px}
+.section{font-size:11px;text-transform:uppercase;letter-spacing:1px;font-weight:900;color:#718092;margin-bottom:8px}
+.player{display:flex;align-items:center;gap:9px;padding:8px 7px;border-radius:12px;margin:3px 0;font-size:13px;font-weight:800}
+.player.active{background:#d9f8e6;outline:2px solid #5acb92}
+.dot{width:22px;height:22px;border-radius:50%;border:2px solid white;box-shadow:0 2px 5px #0002}
+.turn{margin-left:auto;font-size:10px;color:#758195}
+.right{right:14px;top:86px;width:205px;padding:13px}
+.info{font-size:13px;line-height:1.45;color:#526176}
+.dice{width:72px;height:72px;border-radius:17px;background:linear-gradient(145deg,#fff,#e9eef5);box-shadow:inset 0 -5px 0 #cbd4df,0 6px 12px #24384b25;margin:10px auto;display:grid;place-items:center;font-size:42px;font-weight:1000;color:#25364e;transform:rotate(-5deg)}
+.bottom{bottom:14px;left:50%;transform:translateX(-50%);width:min(560px,calc(100% - 24px));padding:12px 14px;display:flex;align-items:center;justify-content:space-between;gap:12px}
+.message{font-size:13px;font-weight:800;line-height:1.3;flex:1}
+button{border:0;border-radius:14px;padding:13px 18px;font-size:14px;font-weight:1000;cursor:pointer;color:#173b35;background:linear-gradient(180deg,#baf5d4,#6ed9a6);box-shadow:0 4px 0 #38a879;touch-action:manipulation}
+button:disabled{opacity:.45;cursor:not-allowed;filter:grayscale(.5)}
+button:active:not(:disabled){transform:translateY(3px);box-shadow:0 1px 0 #38a879}
+.secondary{background:#fff0c8;box-shadow:0 4px 0 #e5b84d;color:#614514}
+.overlay{position:fixed;inset:0;z-index:8;background:linear-gradient(135deg,#0b3445dd,#173f58dd);display:grid;place-items:center;padding:18px}
+.modal{width:min(440px,100%);padding:25px;text-align:center;border-radius:24px;background:#fff9eb;box-shadow:0 20px 60px #06273866}
+.modal h1{font-size:32px;line-height:1;margin:0 0 8px;color:#174b47}.modal p{color:#5c6c7d;line-height:1.5;font-size:14px}
+.modal .logo{font-size:48px;margin-bottom:10px}
+.modal .actions{display:flex;gap:10px;justify-content:center;flex-wrap:wrap;margin-top:18px}
+.small{font-size:11px;color:#7c8997;margin-top:14px}
+#toast{position:fixed;z-index:6;top:74px;left:50%;transform:translateX(-50%);background:#173e48;color:white;padding:10px 16px;border-radius:20px;font-weight:900;font-size:13px;opacity:0;transition:opacity .2s;pointer-events:none}
+@media(max-width:700px){.top{top:8px;left:8px;right:8px}.brand{font-size:15px;padding:8px 11px}.status{font-size:11px;padding:8px}.left{left:8px;top:58px;width:145px;padding:8px}.right{right:8px;top:58px;width:145px;padding:9px}.player{font-size:11px;padding:6px 3px}.dot{width:18px;height:18px}.section{font-size:9px}.info{font-size:11px}.dice{width:54px;height:54px;font-size:32px}.bottom{bottom:8px;padding:9px 10px}.message{font-size:11px}button{padding:12px 14px;font-size:12px}}
+</style>
+</head>
+<body>
+<div id="game"></div>
+<div class="hud top">
+  <div class="panel brand">🏝️ BOARD<span>VERSE</span> <small style="font-size:10px;color:#80909c">3D</small></div>
+  <div class="panel status" id="round">PARTIDA DE TESTE · RODADA 1</div>
+</div>
+<div class="hud panel left">
+  <div class="section">Participantes</div>
+  <div id="players"></div>
+</div>
+<div class="hud panel right">
+  <div class="section">Sua partida</div>
+  <div class="info" id="turnInfo">Vez de <b>Explorador 1</b></div>
+  <div class="dice" id="dice">🎲</div>
+  <div class="info" style="text-align:center" id="diceInfo">Aguardando lançamento</div>
+</div>
+<div class="hud panel bottom">
+  <div class="message" id="message">Bem-vindos à Ilha das Aventuras! Lance o dado para começar.</div>
+  <button id="roll">🎲 Lançar dado</button>
+</div>
+<div id="toast"></div>
+<div class="overlay" id="welcome">
+ <div class="modal">
+  <div class="logo">🏝️🎲</div>
+  <h1>BoardVerse 3D</h1>
+  <p>Explore uma ilha fantástica, avance pelas casas e descubra o que cada parada reserva.</p>
+  <p><b>Protótipo jogável · 6 participantes</b><br>Partida local para testar o tabuleiro e as mecânicas.</p>
+  <div class="actions"><button id="start">Começar partida</button></div>
+  <div class="small">Multiplayer online e criação de salas serão conectados na próxima etapa.</div>
+ </div>
+</div>
+<script type="module">
+import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js';
+
+const mount=document.getElementById('game');
+const scene=new THREE.Scene(); scene.background=new THREE.Color(0x8edbd4); scene.fog=new THREE.Fog(0x8edbd4,28,65);
+const camera=new THREE.PerspectiveCamera(38,innerWidth/innerHeight,.1,150);
+camera.position.set(13,18,19); camera.lookAt(0,0,0);
+const renderer=new THREE.WebGLRenderer({antialias:true, powerPreference:'high-performance'});
+renderer.setPixelRatio(Math.min(devicePixelRatio,1.7)); renderer.setSize(innerWidth,innerHeight);
+renderer.shadowMap.enabled=true; renderer.shadowMap.type=THREE.PCFSoftShadowMap;
+renderer.outputColorSpace=THREE.SRGBColorSpace; renderer.toneMapping=THREE.ACESFilmicToneMapping; renderer.toneMappingExposure=1.12;
+mount.appendChild(renderer.domElement);
+scene.add(new THREE.HemisphereLight(0xdffaff,0x64865e,2.0));
+const sun=new THREE.DirectionalLight(0xfff2d4,3.0); sun.position.set(-8,18,10); sun.castShadow=true; sun.shadow.mapSize.set(1024,1024); sun.shadow.camera.left=-22;sun.shadow.camera.right=22;sun.shadow.camera.top=22;sun.shadow.camera.bottom=-22;scene.add(sun);
+
+const mat=(c,rough=.85)=>new THREE.MeshStandardMaterial({color:c,roughness:rough});
+const green=mat(0x62c77b),darkGreen=mat(0x319d70),sand=mat(0xf5d99b),water=mat(0x43c4cf),stone=mat(0xd7dce0),white=mat(0xffffff);
+function box(w,h,d,m,x,y,z,round=false){const g=new THREE.BoxGeometry(w,h,d);const o=new THREE.Mesh(g,m);o.position.set(x,y,z);o.castShadow=true;o.receiveShadow=true;scene.add(o);return o}
+function cylinder(r1,r2,h,m,x,y,z,seg=16){const o=new THREE.Mesh(new THREE.CylinderGeometry(r1,r2,h,seg),m);o.position.set(x,y,z);o.castShadow=true;o.receiveShadow=true;scene.add(o);return o}
+function sphere(r,m,x,y,z,sx=1,sy=1,sz=1){const o=new THREE.Mesh(new THREE.SphereGeometry(r,16,12),m);o.position.set(x,y,z);o.scale.set(sx,sy,sz);o.castShadow=true;scene.add(o);return o}
+
+// Ilha flutuante
+const island=new THREE.Mesh(new THREE.CylinderGeometry(10.6,9.2,1.7,64),mat(0x9c754c)); island.position.y=-.9; island.castShadow=true; island.receiveShadow=true;scene.add(island);
+const grass=new THREE.Mesh(new THREE.CylinderGeometry(10.65,10.65,.42,64),green);grass.position.y=-.02;grass.receiveShadow=true;scene.add(grass);
+const beach=new THREE.Mesh(new THREE.CylinderGeometry(10.7,10.7,.12,64),sand);beach.position.y=-.25;scene.add(beach);
+const sea=new THREE.Mesh(new THREE.CircleGeometry(200,64),water);sea.rotation.x=-Math.PI/2;sea.position.y=-2.2;scene.add(sea);
+// pequenos platôs e pedras
+for(let i=0;i<18;i++){let a=i*Math.PI*2/18;let x=Math.cos(a)*10.1,z=Math.sin(a)*10.1;sphere(.42,mat(i%2?0x78d8d0:0x63c7c7),x,-.2,z,1.4,.7,1.2)}
+// trilha em espiral aberta / caminho sinuoso
+const path=[
+[-6,-5],[-4,-5.8],[-2,-6],[0,-5.7],[2,-5.1],[4,-4.1],[5.7,-2.5],[6,0],[5.1,2],[3.5,3.6],[1.5,4.7],[-.7,5],[-2.8,4.5],[-4.5,3.2],[-5.5,1.3],[-5.3,-.7],[-3.8,-2.1],[-1.8,-2.5],[.2,-2],[2,-.8],[3.2,.7],[2.8,2.4],[1.2,3],[-.6,2.6]
+];
+const pathMat=mat(0xf4d99a);
+for(let i=0;i<path.length;i++){
+ const [x,z]=path[i]; const tile=box(1.35,.22,1.35,i%5===0?mat(0xffc85e):pathMat,x,.24,z);
+ tile.rotation.y=(i%2)*.12;
+ const top=box(1.17,.055,1.17,[mat(0xffe6a8),mat(0xbce9a7),mat(0xaedff1),mat(0xf6b9bd),mat(0xf8d17a)][i%5],x,.38,z);
+ top.rotation.y=tile.rotation.y;
+ // número decorativo discreto
+ const marker=new THREE.Mesh(new THREE.CylinderGeometry(.19,.19,.04,24),mat(i%5===0?0xf29d38:0xffffff));marker.position.set(x,.43,z);scene.add(marker);
+}
+// arco inicial
+const archMat=mat(0xffd05d);cylinder(.12,.12,3,archMat,-6,.95,-5.9);cylinder(.12,.12,3,archMat,-4.8,.95,-5.9);box(1.4,.22,.22,archMat,-5.4,2.45,-5.9);
+// palmeiras
+function palm(x,z,s=1){cylinder(.16*s,.25*s,2.7*s,mat(0x9a633e),x,.9*s,z);for(let i=0;i<6;i++){let a=i*Math.PI/3;let leaf=sphere(.95*s,mat(0x168d68),x+Math.cos(a)*.55*s,2.35*s,z+Math.sin(a)*.55*s,1.1,.16,.42);leaf.rotation.y=-a;leaf.rotation.z=Math.cos(a)*-.35}}
+[[-8,-2],[8,-5],[8,4],[-7,5],[0,7]].forEach(p=>palm(p[0],p[1],.8));
+// montanhas fofas ao fundo
+for(let i=0;i<7;i++){let x=-8+i*2.6,z=-8.1+(i%2)*1.2;let m=new THREE.Mesh(new THREE.ConeGeometry(1.35,2.8,7),mat([0x8eafc7,0x9cc9b2,0xb1a4d6][i%3]));m.position.set(x,1.1,z);m.castShadow=true;scene.add(m);sphere(.35,white,x,2.15,z,.9,.55,.9)}
+// nuvens decorativas
+for(let i=0;i<9;i++){let x=Math.sin(i*8)*17,z=Math.cos(i*5)*15; sphere(.8,white,x,7+(i%3),z,1.8,.55,1)}
+// casas / cogumelos
+function mushroom(x,z,c){cylinder(.12,.2,.85,mat(0xffefce),x,.62,z);sphere(.65,mat(c),x,1.18,z,1,.55,1);for(let j=0;j<3;j++)sphere(.09,white,x+(j-1)*.25,1.48,z-.15,.8,.8,.8)}
+mushroom(-8,3,0xe87965);mushroom(7,2,0xf0bd4c);mushroom(0,-8,0x9b82d8);
+// baú de tesouro
+box(.85,.6,.65,mat(0x9b613b),7,.55,-1);box(.9,.18,.7,mat(0xf4bd4d),7,.91,-1);sphere(.1,mat(0xffe08a),7,1,-.63);
+// jogadores 3D
+const colors=[0xf05d63,0x4e91ed,0xffc34f,0x9a72dc,0x48c99a,0xf18bc4];
+const names=['Aventureiro 1','Aventureiro 2','Aventureiro 3','Aventureiro 4','Aventureiro 5','Aventureiro 6'];
+const pawns=[];
+function makePawn(color,index){
+ const group=new THREE.Group();const bodyMat=mat(color);
+ const body=new THREE.Mesh(new THREE.CapsuleGeometry(.28,.48,4,8),bodyMat);body.position.y=.72;body.castShadow=true;group.add(body);
+ const head=new THREE.Mesh(new THREE.SphereGeometry(.27,16,12),mat(0xffd2ad));head.position.y=1.28;head.castShadow=true;group.add(head);
+ const hair=new THREE.Mesh(new THREE.SphereGeometry(.28,12,8,0,Math.PI*2,0,Math.PI*.55),mat([0x49352d,0x362b28,0x6c4328,0x342d46,0x6a352c,0x523e35][index]));hair.position.y=1.39;group.add(hair);
+ const eyeMat=mat(0x263348);sphere(.035,eyeMat,0,0,0); // material warm-up
+ const eyes=new THREE.Mesh(new THREE.SphereGeometry(.035,8,8),eyeMat);eyes.position.set(-.09,1.31,.235);group.add(eyes);
+ const eye2=eyes.clone();eye2.position.x=.09;group.add(eye2);
+ const foot=new THREE.Mesh(new THREE.CylinderGeometry(.25,.29,.16,12),mat(0x34485b));foot.position.y=.08;group.add(foot);
+ const ring=new THREE.Mesh(new THREE.TorusGeometry(.42,.055,8,24),mat(color));ring.rotation.x=Math.PI/2;ring.position.y=.04;group.add(ring);
+ group.userData={ring,body,head};scene.add(group);return group;
+}
+const positions=path.map(p=>new THREE.Vector3(p[0],.52,p[1]));
+for(let i=0;i<6;i++){let pawn=makePawn(colors[i],i);pawn.position.copy(positions[0]);pawn.position.x+=(i-2.5)*.34;pawn.position.z+=.45;pawns.push(pawn)}
+let current=0,round=1,rolling=false,started=false;const playerPositions=Array(6).fill(0);
+const playersEl=document.getElementById('players');
+function renderPlayers(){playersEl.innerHTML=names.map((n,i)=>`<div class="player ${i===current?'active':''}"><span class="dot" style="background:#${colors[i].toString(16).padStart(6,'0')}"></span><span>${n}</span>${i===current?'<span class="turn">SUA VEZ</span>':''}</div>`).join('')}
+function updateHUD(){renderPlayers();document.getElementById('turnInfo').innerHTML=`Vez de <b>${names[current]}</b>`;document.getElementById('round').textContent=`PARTIDA DE TESTE · RODADA ${round}`}
+function toast(t){let e=document.getElementById('toast');e.textContent=t;e.style.opacity=1;setTimeout(()=>e.style.opacity=0,1600)}
+function movePawn(i,steps){return new Promise(resolve=>{let start=playerPositions[i],end=Math.min(start+steps,path.length-1);let sequence=[];for(let p=start+1;p<=end;p++)sequence.push(p);if(!sequence.length){resolve();return}let k=0;function hop(){if(k>=sequence.length){playerPositions[i]=end;resolve();return}let target=positions[sequence[k]];let from=pawns[i].position.clone();let to=target.clone();to.x+=(i-2.5)*.34;to.z+=.45;let t0=performance.now(),dur=310;function frame(now){let t=Math.min(1,(now-t0)/dur);pawns[i].position.lerpVectors(from,to,t);pawns[i].position.y+=Math.sin(t*Math.PI)*.48;pawns[i].rotation.y=Math.atan2(to.x-from.x,to.z-from.z);if(t<1)requestAnimationFrame(frame);else{k++;hop()}}requestAnimationFrame(frame)}hop()})}
+const rollBtn=document.getElementById('roll');
+rollBtn.addEventListener('click',async()=>{
+ if(!started||rolling)return;rolling=true;rollBtn.disabled=true;
+ const diceEl=document.getElementById('dice'),info=document.getElementById('diceInfo');
+ document.getElementById('message').textContent=names[current]+' está lançando o dado...';
+ let ticks=0;const spin=setInterval(()=>{diceEl.textContent=String(1+Math.floor(Math.random()*6));ticks++},85);
+ await new Promise(r=>setTimeout(r,950));clearInterval(spin);
+ const result=1+Math.floor(Math.random()*6);diceEl.textContent=['⚀','⚁','⚂','⚃','⚄','⚅'][result-1];info.textContent=`Resultado: ${result}`;
+ toast(`${names[current]} tirou ${result}!`);
+ await movePawn(current,result);
+ let pos=playerPositions[current];
+ if(pos>=path.length-1){document.getElementById('message').textContent=`🏆 ${names[current]} chegou ao final da trilha! Vitória!`;toast('Temos um vencedor!');rollBtn.textContent='↻ Reiniciar partida';rollBtn.disabled=false;rollBtn.onclick=()=>location.reload();rolling=false;return}
+ const event=pos%5===0?'✨ Casa especial! Bônus de energia.':pos%4===0?'🌴 Que vista incrível!':'Boa jogada! Continue avançando.';
+ document.getElementById('message').textContent=`${names[current]} avançou para a casa ${pos+1}. ${event}`;
+ await new Promise(r=>setTimeout(r,650));
+ const previous=current;current=(current+1)%6;if(current===0)round++;
+ updateHUD();document.getElementById('message').textContent=`Vez de ${names[current]}. Prepare seu lançamento!`;
+ rolling=false;rollBtn.disabled=false;
+});
+document.getElementById('start').addEventListener('click',()=>{document.getElementById('welcome').style.display='none';started=true;updateHUD();document.getElementById('message').textContent='A partida começou! Aventureiro 1, é sua vez.'});
+renderPlayers();
+function resize(){camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);renderer.setPixelRatio(Math.min(devicePixelRatio,1.7))}
+addEventListener('resize',resize);
+const clock=new THREE.Clock();
+function animate(){requestAnimationFrame(animate);let t=clock.getElapsedTime();pawns.forEach((p,i)=>{p.userData.ring.rotation.z=t*.8;p.userData.head.rotation.y=Math.sin(t*1.4+i)*.08;if(i!==current||rolling===false)p.userData.body.position.y=.72+Math.sin(t*2+i)*.025});renderer.render(scene,camera)}
+animate();
+</script>
+</body>
+</html>
